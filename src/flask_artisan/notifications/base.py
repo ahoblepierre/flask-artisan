@@ -28,6 +28,11 @@ class Notification:
         _sender().send(notifiables, notification)
 
     @classmethod
+    def channel(cls, name: str, channel_class: type) -> None:
+        """Enregistre un canal personnalisé : une classe avec `send(notifiable, notification)`."""
+        _sender().channel(name, channel_class)
+
+    @classmethod
     def route(cls, channel: str, value):
         from flask_artisan.notifications.notifiable import AnonymousNotifiable
 

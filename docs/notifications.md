@@ -32,7 +32,7 @@ class InvoicePaid(Notification):
         return {"invoice_id": self.invoice.id, "amount": str(self.invoice.amount)}
 ```
 
-- `via(notifiable)` est obligatoire. Un canal inconnu lève `ValueError`.
+- `via(notifiable)` est obligatoire. Un canal inconnu (ni `mail`, `database`, ni [personnalisé](#canaux-personnalises)) lève `ValueError`.
 - Chaque canal listé demande sa méthode `to_<canal>`, sinon l'envoi lève `NotImplementedError`.
 - `to_mail` renvoie un [Mailable](mail.md) : son template, ses pièces jointes et le transport configuré servent tels quels.
 - `to_database` renvoie un dict **JSON** (pas de modèle ni de `datetime`), sinon `TypeError`.
@@ -139,6 +139,45 @@ Filtrez toujours par `Auth.user().notifications` (et non `DatabaseNotification.f
 
 Supprimer un destinataire (suppression définitive) supprime ses notifications.
 
+## Canaux personnalisés
+
+Pour envoyer par un autre moyen (notification push, SMS…), enregistrez un canal : une classe avec une méthode `send(notifiable, notification)`.
+
+```python
+from flask_artisan import ServiceProvider
+from flask_artisan.notifications import Notification
+
+
+class PushChannel:
+    def __init__(self, fcm: FcmClient):          # construite par le conteneur à chaque envoi
+        self.fcm = fcm
+
+    def send(self, notifiable, notification):
+        token = notifiable.route_notification_for("push")
+        if token:
+            self.fcm.send(token, notification.to_push(notifiable))
+
+
+class AppServiceProvider(ServiceProvider):
+    def boot(self):
+        Notification.channel("push", PushChannel)
+```
+
+Puis, comme pour les autres canaux :
+
+```python
+class InvoicePaid(Notification):
+    def via(self, notifiable):
+        return ["push", "database"]
+
+    def to_push(self, notifiable):
+        return {"title": "Facture payée"}
+```
+
+- Le destinataire d'un canal vient de `route_notification_for(canal)` : définissez `route_notification_for_push(self)` sur le modèle (il renvoie par exemple le jeton de l'appareil).
+- Le canal marche aussi pour une notification mise en file (un job par canal) et sous `Notification.fake()` : `assert_sent_to` voit `"push"` dans les canaux.
+- `mail` et `database` ne peuvent pas être remplacés. Le nom doit être un identifiant Python (il sert à `to_<canal>`), sinon `ValueError` ; une classe sans `send` lève `TypeError`.
+- Les pilotes eux-mêmes (FCM, un fournisseur de SMS) restent dans votre application. Un worker de file doit enregistrer le canal au démarrage : faites-le dans un provider, pas dans un module importé à la demande.
 ## Après la validation de la transaction
 
 Dans un `DB.transaction()`, une notification partirait tout de suite, même si la transaction est ensuite annulée : un mail pour un événement qui n'a pas eu lieu, un envoi lent pendant que les verrous de ligne sont tenus, ou un worker de file qui lit la base avant le commit. Marquez-la `ShouldDispatchAfterCommit` :
