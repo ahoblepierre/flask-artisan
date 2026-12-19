@@ -4,6 +4,10 @@ Toutes les évolutions notables de Flask-Artisan. Format inspiré de [Keep a Cha
 
 ## [Non publié]
 
+### Corrigé
+
+- SQLite : une écriture protégée par un point de sauvegarde (`DB.session.begin_nested()`) est maintenant annulée par le rollback de la transaction extérieure, comme sous PostgreSQL. Le framework ouvre les transactions SQLite avec un `BEGIN` explicite ; le DDL, migrations comprises, devient transactionnel (#94).
+
 ## [0.11.0] - 2026-12-19
 
 ### Ajouté
