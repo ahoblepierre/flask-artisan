@@ -26,7 +26,7 @@ Auth.user(); Auth.id(); Auth.check()
 Auth.login(user); Auth.logout()
 
 user = Auth.validate(email=email, password=password)   # l'utilisateur ou None, sans connexion
-token = user.create_token("mobile")                     # "<id>|<secret>", visible une seule fois
+token = user.create_token("mobile")                     # secret opaque, visible une seule fois
 Auth.guard("api").user()                                # depuis "Authorization: Bearer <token>"
 Auth.user().current_access_token().delete()             # révoque le token
 ```
@@ -38,11 +38,23 @@ Le projet généré expose `/api/login`, `/api/user` et `/api/logout` :
 ```bash
 flask make:migration init && flask migrate     # tables users et personal_access_tokens
 curl -X POST localhost:5000/api/login -H 'Content-Type: application/json' \
-     -d '{"email": "a@x", "password": "secret"}'          # {"token": "1|..."}
-curl localhost:5000/api/user -H 'Authorization: Bearer 1|...'
+     -d '{"email": "a@x", "password": "secret"}'          # {"token": "Xk3..."}
+curl localhost:5000/api/user -H 'Authorization: Bearer Xk3...'
 ```
 
 La session est un cookie signé avec `APP_KEY` : cette clé est obligatoire. Changer le mot de passe d'un utilisateur ferme ses sessions ; un `logout` ne fait que vider le cookie du navigateur courant (un cookie copié reste valide jusqu'à `PERMANENT_SESSION_LIFETIME`, 31 jours par défaut, réglable dans `config/flask.py`). Seul le hash SHA-256 de chaque token est stocké.
+
+### Durée de vie des tokens
+
+Par défaut un token n'expire jamais : volé ou oublié, il reste valide jusqu'à sa suppression. Pour limiter sa durée de vie, ajoutez `expiration` (en **minutes**, depuis la création du token) au guard dans `config/auth.py` :
+
+```python
+"api": {"driver": "token", "expiration": 60 * 24 * 30},   # 30 jours ; absent ou None = sans limite
+```
+
+Un token plus vieux que cette durée est refusé (401, comme un token inconnu) et supprimé. L'âge se lit sur `created_at` : la durée s'applique donc aussi aux tokens déjà émis, dès le déploiement, et utiliser un token ne la prolonge pas. Une valeur qui n'est pas un nombre strictement positif lève `AuthenticationError`. Pour un client qui doit rester connecté, faites-lui redemander un token avant l'échéance.
+
+Le token est un secret opaque : il ne contient ni l'id de sa ligne en base ni aucune autre information. Les tokens émis avant cette version (`<id>|<secret>`) restent acceptés tels quels.
 
 ## Kit de démarrage : `flask auth:install`
 

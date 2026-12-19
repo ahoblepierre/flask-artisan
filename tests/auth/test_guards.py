@@ -2,7 +2,7 @@ import pytest
 from flask import session
 
 from flask_artisan import Auth
-from flask_artisan.auth import AuthenticationError
+from flask_artisan.auth import AuthenticationError, PersonalAccessToken
 
 from .models import AMember, AMemberSD
 
@@ -105,7 +105,7 @@ def test_token_guard_reads_bearer(app, member):
     with app.test_request_context(headers=bearer(plain)):
         user = Auth.guard("api").user()
         assert user.id == member.id
-        assert user.current_access_token().id == int(plain.split("|")[0])
+        assert user.current_access_token().id == PersonalAccessToken.first().id
 
 
 @pytest.mark.parametrize("header", ["Token abc", "Bearer", "Bearer x|y", None])

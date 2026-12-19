@@ -9,6 +9,11 @@ Toutes les évolutions notables de Flask-Artisan. Format inspiré de [Keep a Cha
 - Notifications : `Notification.channel("push", PushChannel)` enregistre un canal personnalisé (push, SMS…), utilisable dans `via()`, en file et sous `Notification.fake()` (#89).
 - Notifications : `ShouldDispatchAfterCommit` envoie (ou met en file) une notification après la validation du `DB.transaction()` en cours, et jamais si la transaction est annulée ; hors transaction, l'envoi reste immédiat. `DB.after_commit(callback)` en est la brique (#90).
 
+### Sécurité
+
+- Tokens d'API : `expiration` (minutes depuis la création) dans le bloc d'un guard `token` de `config/auth.py` refuse puis supprime les tokens trop vieux, tokens déjà émis compris ; sans valeur, rien ne change (#82).
+- Tokens d'API : le token en clair est désormais un secret opaque, sans l'identifiant de sa ligne (`<id>|<secret>`). Les tokens déjà émis restent valides. Un code client qui découpait le token sur `|` doit cesser de le faire (#86).
+
 ## [0.10.2] - 2026-11-28
 
 ### Corrigé
