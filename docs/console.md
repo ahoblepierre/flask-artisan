@@ -10,6 +10,7 @@ flask make:model Post                            # app/models/post.py
 flask make:event OrderShipped                    # app/events/order_shipped.py
 flask make:listener SendShipmentNotification --event OrderShipped  # app/listeners/…
 flask make:mail OrderShipped                     # app/mail/order_shipped.py + son template
+flask make:action CreateOrder                  # app/actions/create_order.py
 flask make:job ProcessPodcast                    # app/jobs/process_podcast.py
 flask make:notification InvoicePaid              # app/notifications/invoice_paid.py
 flask make:request StorePostRequest              # app/http/requests/store_post_request.py

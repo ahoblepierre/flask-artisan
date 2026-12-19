@@ -4,6 +4,10 @@ Toutes les évolutions notables de Flask-Artisan. Format inspiré de [Keep a Cha
 
 ## [Non publié]
 
+### Ajouté
+
+- `Action` : une classe par cas d'usage. `CreateOrder.run(...)` construit l'action par le conteneur (le constructeur reçoit ses services), ouvre une transaction (qu'une action imbriquée rejoint), appelle `execute` puis `after_run` (point d'extension dans la transaction, pour l'audit) et valide ; `transactional = False` pour s'en passer. `flask make:action` écrit `app/actions/<nom>.py` ; le squelette contient `app/actions/` (#83).
+
 ## [0.13.0] - 2026-12-19
 
 ### Ajouté

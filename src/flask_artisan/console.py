@@ -159,6 +159,17 @@ def make_mail(name, force):
     )
 
 
+@click.command("make:action")
+@click.argument("name")
+@force_option
+@with_appcontext
+def make_action(name, force):
+    """Crée une action (un cas d'usage) dans app/actions."""
+    path = write_stub("app/actions", name, "action", force=force)
+    _, cls = split_name(name, allow_dirs=True)
+    click.echo(f"Appelez-la :\n  {_import_line(path, cls)}\n  {cls}.run(...)")
+
+
 @click.command("make:job")
 @click.argument("name")
 @force_option
@@ -322,6 +333,7 @@ COMMANDS = [
     make_event,
     make_listener,
     make_mail,
+    make_action,
     make_job,
     make_notification,
     auth_install,

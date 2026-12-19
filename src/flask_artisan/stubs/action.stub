@@ -1,0 +1,12 @@
+from flask_artisan import Action
+
+
+class $class_name(Action):
+    # transactional = False   # pas de transaction (action sans base de données)
+
+    # Les services du constructeur sont injectés par le conteneur :
+    # def __init__(self, mailer: Mailer):
+    #     self.mailer = mailer
+
+    def execute(self):
+        pass
