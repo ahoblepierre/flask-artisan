@@ -4,6 +4,8 @@ Toutes les évolutions notables de Flask-Artisan. Format inspiré de [Keep a Cha
 
 ## [Non publié]
 
+## [0.14.0] - 2026-12-19
+
 ### Ajouté
 
 - `Action` : une classe par cas d'usage. `CreateOrder.run(...)` construit l'action par le conteneur (le constructeur reçoit ses services), ouvre une transaction (qu'une action imbriquée rejoint), appelle `execute` puis `after_run` (point d'extension dans la transaction, pour l'audit) et valide ; `transactional = False` pour s'en passer. `flask make:action` écrit `app/actions/<nom>.py` ; le squelette contient `app/actions/` (#83).
@@ -205,6 +207,7 @@ Première version publique.
 - **Auth** : façade `Auth` (`attempt`, `validate`, `login`, `logout`, `user`…), guards session et token (tokens d'API en base façon Sanctum), hash automatique du mot de passe, middleware `auth` / `auth:api`, routes `/api/login`, `/api/user`, `/api/logout` dans le squelette.
 - **Console** : `flask make:controller|model|middleware|provider|command`, commandes du projet découvertes dans `app/console/commands/`, `flask route:list`.
 
+[0.14.0]: https://github.com/ahoblepierre/flask-artisan/releases/tag/v0.14.0
 [0.13.0]: https://github.com/ahoblepierre/flask-artisan/releases/tag/v0.13.0
 [0.12.0]: https://github.com/ahoblepierre/flask-artisan/releases/tag/v0.12.0
 [0.11.0]: https://github.com/ahoblepierre/flask-artisan/releases/tag/v0.11.0
