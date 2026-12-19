@@ -61,6 +61,16 @@ with DB.transaction():      # validé à la sortie, annulé sur exception
     stock.update(quantity=stock.quantity - 1)
 ```
 
+Pour un travail qui ne doit avoir lieu que si la transaction est validée (un envoi de mail, une mise en file), `DB.after_commit` :
+
+```python
+with DB.transaction():
+    order.save()
+    DB.after_commit(lambda: send_receipt(order))   # exécuté après le commit, jamais au rollback
+```
+
+Hors transaction, le callback s'exécute tout de suite. Dans un bloc imbriqué, il attend le commit du bloc le plus externe. Une erreur du callback ne remonte pas (la transaction est déjà validée) : elle est écrite dans les logs. Les [notifications](notifications.md#apres-la-validation-de-la-transaction) s'appuient dessus.
+
 `DB.session` donne la session SQLAlchemy, pour tout ce que l'API ne couvre pas.
 
 La session est fermée automatiquement à la fin de chaque requête. Un script ou une commande qui tourne longtemps doit appeler `DB.remove()` quand il a fini, sinon sa connexion reste ouverte.

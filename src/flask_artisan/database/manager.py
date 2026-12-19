@@ -1,3 +1,4 @@
+import logging
 import threading
 from contextlib import contextmanager
 from pathlib import Path
@@ -13,6 +14,8 @@ from sqlalchemy.orm import (
 from sqlalchemy.pool import StaticPool
 
 from flask_artisan.database.connection import EXTRAS, DatabaseError, connection_url
+
+logger = logging.getLogger(__name__)
 
 
 class DatabaseManager:
@@ -49,14 +52,34 @@ class DatabaseManager:
             yield
             return
         self._local.depth = 1
+        self._local.after_commit = []
         try:
             yield
             self.session.commit()
         except BaseException:
+            self._local.after_commit = []  # annulé : rien de ce qui attendait le commit ne part
             self.session.rollback()
             raise
         finally:
             self._local.depth = 0
+        callbacks, self._local.after_commit = self._local.after_commit, []
+        for callback in callbacks:
+            # Le commit est fait : lever ferait croire à l'appelant qu'il a échoué.
+            try:
+                callback()
+            except Exception:
+                logger.exception("Erreur dans un callback after_commit")
+
+    def after_commit(self, callback) -> None:
+        """Exécute `callback` une fois la transaction validée (jamais si elle est annulée).
+
+        Hors `transaction()`, l'appelle tout de suite. Un bloc imbriqué rejoint le bloc courant :
+        le callback attend le commit du bloc le plus externe.
+        """
+        if self.in_transaction():
+            self._local.after_commit.append(callback)
+        else:
+            callback()
 
     def create_all(self) -> None:
         from flask_artisan.database.model import Model

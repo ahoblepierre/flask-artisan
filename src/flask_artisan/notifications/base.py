@@ -4,6 +4,13 @@ def _sender():
     return Application.get_instance().make("notifications")
 
 
+class ShouldDispatchAfterCommit:
+    """Marqueur : envoyée dans un `DB.transaction()`, la notification part après le commit.
+
+    Elle n'existe pas si la transaction est annulée ; hors transaction, l'envoi est immédiat.
+    """
+
+
 class Notification:
     """Une notification : `via()` choisit les canaux, `to_mail()`/`to_database()` les remplissent.
 

@@ -4,6 +4,10 @@ Toutes les évolutions notables de Flask-Artisan. Format inspiré de [Keep a Cha
 
 ## [Non publié]
 
+### Ajouté
+
+- Notifications : `ShouldDispatchAfterCommit` envoie (ou met en file) une notification après la validation du `DB.transaction()` en cours, et jamais si la transaction est annulée ; hors transaction, l'envoi reste immédiat. `DB.after_commit(callback)` en est la brique (#90).
+
 ## [0.10.2] - 2026-11-28
 
 ### Corrigé
