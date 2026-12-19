@@ -61,6 +61,8 @@ with DB.transaction():      # validé à la sortie, annulé sur exception
     stock.update(quantity=stock.quantity - 1)
 ```
 
+Un point de sauvegarde (`with DB.session.begin_nested():`) est annulé seul s'il échoue, et avec la transaction qui l'entoure si celle-ci est annulée. SQLite se comporte là comme PostgreSQL et MySQL : le framework ouvre ses transactions avec un `BEGIN` explicite, ce que le pilote `pysqlite` ne fait pas de lui-même. Conséquence : le DDL (migrations comprises) est aussi transactionnel sous SQLite, une migration qui échoue est annulée en entier.
+
 Pour un travail qui ne doit avoir lieu que si la transaction est validée (un envoi de mail, une mise en file), `DB.after_commit` :
 
 ```python

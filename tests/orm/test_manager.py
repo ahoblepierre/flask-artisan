@@ -112,3 +112,46 @@ def test_models_imported_at_boot(db_app, tmp_path):
         assert "app.models.boot_book" in sys.modules
         author = sys.modules["app.models.boot_author"].BootAuthor
         assert author.with_("books").count() == 0
+
+
+@pytest.fixture(params=[":memory:", "file.sqlite"])
+def sqlite_app(request, db_app):
+    """Les deux formes de SQLite : une connexion partagée en mémoire, et un fichier."""
+    db_app(database=request.param)
+    create_table()
+    yield
+    DB.remove()
+
+
+def test_savepoint_is_rolled_back_with_the_outer_transaction(sqlite_app):
+    with pytest.raises(RuntimeError), DB.transaction():
+        with DB.session.begin_nested():
+            DB.session.execute(text("insert into t values (1)"))
+        raise RuntimeError
+    DB.remove()
+    assert count() == 0
+
+
+def test_savepoint_content_is_kept_when_the_transaction_commits(sqlite_app):
+    with DB.transaction(), DB.session.begin_nested():
+        DB.session.execute(text("insert into t values (1)"))
+    DB.remove()
+    assert count() == 1
+
+
+def test_a_failed_savepoint_rolls_back_alone(sqlite_app):
+    with DB.transaction():
+        DB.session.execute(text("insert into t values (1)"))
+        with pytest.raises(RuntimeError), DB.session.begin_nested():
+            DB.session.execute(text("insert into t values (2)"))
+            raise RuntimeError
+    DB.remove()
+    assert count() == 1
+
+
+def test_session_rollback_undoes_a_savepoint_without_transaction_block(sqlite_app):
+    with DB.session.begin_nested():
+        DB.session.execute(text("insert into t values (1)"))
+    DB.session.rollback()
+    DB.remove()
+    assert count() == 0

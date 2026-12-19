@@ -110,13 +110,33 @@ class DatabaseManager:
             # :memory: : une seule connexion partagée, sinon chaque connexion a sa propre base.
             options = {"poolclass": StaticPool, "connect_args": {"check_same_thread": False}}
         try:
-            return create_engine(url, **options)
+            engine = create_engine(url, **options)
+            if engine.dialect.driver == "pysqlite":
+                _explicit_begin(engine)
+            return engine
         except ImportError as exc:
             extra = EXTRAS.get(conn.get("driver"), conn.get("driver"))
             raise DatabaseError(
                 f"Pilote de base manquant pour '{name}' ({exc.name or exc}) : "
                 f'installez-le avec pip install "flask-artisan[{extra}]".'
             ) from exc
+
+
+def _explicit_begin(engine) -> None:
+    """pysqlite n'ouvre sa transaction qu'au premier INSERT/UPDATE : un SAVEPOINT émis avant
+    tourne hors transaction, et le rollback extérieur ne l'annule pas (#94).
+
+    Recette de la doc de SQLAlchemy : le pilote ne gère plus les transactions (`isolation_level
+    = None`) et `begin` émet `BEGIN` tout de suite, comme PostgreSQL ou MySQL.
+    """
+
+    @event.listens_for(engine, "connect")
+    def _driver_does_not_begin(dbapi_connection, _record):
+        dbapi_connection.isolation_level = None
+
+    @event.listens_for(engine, "begin")
+    def _begin(connection):
+        connection.exec_driver_sql("BEGIN")
 
 
 def _exclude_trashed(state) -> None:
