@@ -4,6 +4,10 @@ Toutes les évolutions notables de Flask-Artisan. Format inspiré de [Keep a Cha
 
 ## [Non publié]
 
+### Ajouté
+
+- ORM : mixin `HasUid` (`class Order(Model, HasUid)`) : un `uid` UUID v4 unique, généré à l'insertion, qui remplace l'`id` dans `to_dict` et les réponses JSON ; `find_by_uid` et `find_by_uid_or_fail` ; jamais affectable en masse (#84).
+
 ### Corrigé
 
 - SQLite : une écriture protégée par un point de sauvegarde (`DB.session.begin_nested()`) est maintenant annulée par le rollback de la transaction extérieure, comme sous PostgreSQL. Le framework ouvre les transactions SQLite avec un `BEGIN` explicite ; le DDL, migrations comprises, devient transactionnel (#94).

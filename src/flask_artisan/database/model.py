@@ -1,9 +1,10 @@
 import inspect as pyinspect
 import re
+import uuid
 from datetime import date, datetime, time, timezone
 from typing import Any, ClassVar
 
-from sqlalchemy import DateTime, Integer, MetaData, event, inspect, select
+from sqlalchemy import DateTime, Integer, MetaData, String, event, inspect, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, MappedColumn, mapped_column
 
 from flask_artisan.database import relations
@@ -176,6 +177,7 @@ class Model(DeclarativeBase):
         mapper = inspect(type(self))
         known = {a.key for a in mapper.attrs}
         protected = PROTECTED | {c.key for c in mapper.primary_key}
+        protected |= set(getattr(self, "_unfillable", ()))  # crochet des mixins (HasUid)
         for key, value in attrs.items():
             if key in protected:
                 continue
@@ -229,11 +231,12 @@ class Model(DeclarativeBase):
         seen = (_seen or set()) | {id(self)}
         state = inspect(self)
         data = {}
+        hidden = [*self.hidden, *getattr(self, "_hidden_always", ())]  # crochet des mixins (HasUid)
         for attr in state.mapper.column_attrs:
-            if attr.key not in self.hidden:
+            if attr.key not in hidden:
                 data[attr.key] = _plain(getattr(self, attr.key))
         for rel in state.mapper.relationships:
-            if rel.key in self.hidden or rel.key in state.unloaded:
+            if rel.key in hidden or rel.key in state.unloaded:
                 continue
             value = getattr(self, rel.key)
             if isinstance(value, Model):
@@ -270,6 +273,36 @@ class SoftDeletes:
 
     def force_delete(self) -> None:
         self._hard_delete()
+
+
+def _new_uid() -> str:
+    return str(uuid.uuid4())
+
+
+class HasUid:
+    """Identifiant public aléatoire : `uid` sort dans les réponses à la place de `id`.
+
+    La clé entière reste la clé interne (relations, `find(id)`). `uid` est un UUID v4 en
+    texte, unique, généré à l'insertion, et jamais affectable en masse.
+    """
+
+    uid: Mapped[str] = mapped_column(String(36), unique=True, default=_new_uid, sort_order=-90)
+
+    _unfillable = ("uid",)
+    _hidden_always = ("id",)
+
+    @classmethod
+    def find_by_uid(cls, uid):
+        if not isinstance(uid, str):  # JSON du client : jamais une valeur inattendue vers la base
+            return None
+        return cls.query().where("uid", uid).first()
+
+    @classmethod
+    def find_by_uid_or_fail(cls, uid):
+        found = cls.find_by_uid(uid)
+        if found is None:
+            raise ModelNotFound(f"{cls.__name__} {uid} introuvable.")
+        return found
 
 
 def _db():
@@ -351,4 +384,4 @@ def _table_name(class_name: str) -> str:
     return snake + "s"
 
 
-__all__ = ["Mapped", "MassAssignmentError", "Model", "SoftDeletes", "column"]
+__all__ = ["HasUid", "Mapped", "MassAssignmentError", "Model", "SoftDeletes", "column"]
