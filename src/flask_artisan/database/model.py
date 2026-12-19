@@ -4,11 +4,12 @@ import uuid
 from datetime import date, datetime, time, timezone
 from typing import Any, ClassVar
 
-from sqlalchemy import DateTime, Integer, MetaData, String, event, inspect, select
+from sqlalchemy import DDL, DateTime, Integer, MetaData, String, event, inspect, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, MappedColumn, mapped_column
 
 from flask_artisan.clock import Clock
 from flask_artisan.database import relations
+from flask_artisan.database.immutable import immutable_trigger_sql
 from flask_artisan.database.query import Builder, ModelNotFound
 
 column = mapped_column
@@ -55,6 +56,10 @@ RESERVED = {
 
 
 class MassAssignmentError(Exception):
+    pass
+
+
+class ImmutableModelError(Exception):
     pass
 
 
@@ -274,6 +279,68 @@ class SoftDeletes:
 
     def force_delete(self) -> None:
         self._hard_delete()
+
+
+class Immutable:
+    """Modèle en ajout seul : jamais modifié ni supprimé, hors des colonnes de `mutable`.
+
+    Protégé par `save()`/`delete()`, par des écouteurs SQLAlchemy (écritures qui contournent
+    `save()`) et, sous PostgreSQL, par un déclencheur (même le SQL direct). Voir
+    `create_immutable_trigger` pour les migrations.
+    """
+
+    mutable: ClassVar[tuple] = ()  # colonnes de suivi qu'on accepte de modifier
+
+    def __init_subclass__(cls, **kw):
+        super().__init_subclass__(**kw)
+        if "__table__" in cls.__dict__:  # pas pour une sous-classe qui partage la table
+            for sql in immutable_trigger_sql(cls.__table__.name, cls.mutable):
+                ddl = DDL(sql).execute_if(dialect="postgresql")
+                event.listen(cls.__table__, "after_create", ddl)
+
+    def _forbidden_changes(self) -> list:
+        state = inspect(self)
+        allowed = {*self.mutable, *(("updated_at",) if self.mutable else ())}
+        changed = {
+            a.key for a in state.mapper.column_attrs if state.attrs[a.key].history.has_changes()
+        }
+        return sorted(changed - allowed)
+
+    def _refuse(self, what: str) -> ImmutableModelError:
+        return ImmutableModelError(f"{type(self).__name__} est en ajout seul : {what}.")
+
+    def save(self):
+        if inspect(self).has_identity:
+            forbidden = self._forbidden_changes()
+            if forbidden or not self.mutable:
+                db = _db()
+                if inspect(self).persistent:
+                    db.session.expire(self)  # sinon un autoflush relèverait la même erreur
+                what = (
+                    f"modification de {', '.join(forbidden)} refusée"
+                    if forbidden
+                    else ("une ligne existante ne se modifie pas")
+                )
+                raise self._refuse(what)
+        return super().save()
+
+    def delete(self):
+        raise self._refuse("suppression refusée")
+
+    def _hard_delete(self):
+        raise self._refuse("suppression refusée")
+
+
+@event.listens_for(Model, "before_update", propagate=True)
+def _guard_immutable_update(mapper, connection, target):
+    if isinstance(target, Immutable) and (forbidden := target._forbidden_changes()):
+        raise target._refuse(f"modification de {', '.join(forbidden)} refusée")
+
+
+@event.listens_for(Model, "before_delete", propagate=True)
+def _guard_immutable_delete(mapper, connection, target):
+    if isinstance(target, Immutable):
+        raise target._refuse("suppression refusée")
 
 
 def _new_uid() -> str:

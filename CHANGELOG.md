@@ -4,6 +4,10 @@ Toutes les évolutions notables de Flask-Artisan. Format inspiré de [Keep a Cha
 
 ## [Non publié]
 
+### Ajouté
+
+- `Immutable` : un modèle en ajout seul (`class Offer(Immutable, Model)`). `save()` refuse une ligne existante, `delete()` toujours, des écouteurs SQLAlchemy arrêtent les écritures qui contournent `save()`, et sous PostgreSQL un déclencheur refuse même le SQL direct. `mutable = ("status",)` liste les colonnes de suivi qu'on accepte de modifier. `create_immutable_trigger` / `drop_immutable_trigger` pour les migrations ; `create_all()` pose le déclencheur tout seul. Erreur : `ImmutableModelError` (#91).
+
 ## [0.14.0] - 2026-12-19
 
 ### Ajouté
