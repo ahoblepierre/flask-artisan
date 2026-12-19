@@ -1,10 +1,8 @@
 import hashlib
-from datetime import timedelta
 
 import pytest
 
-from flask_artisan import DB
-from flask_artisan.auth import passwords
+from flask_artisan import DB, Clock
 from flask_artisan.auth.notifications import ResetPassword
 from flask_artisan.auth.passwords import Password, PasswordResetToken
 from flask_artisan.notifications import Notification
@@ -28,15 +26,9 @@ def fake():
 
 
 @pytest.fixture
-def clock(monkeypatch):
-    start = passwords._now()
-    state = {"now": start}
-    monkeypatch.setattr(passwords, "_now", lambda: state["now"])
-
-    def advance(**delta):
-        state["now"] = state["now"] + timedelta(**delta)
-
-    return advance
+def clock():
+    Clock.freeze()
+    return lambda **delta: Clock.travel(**delta)
 
 
 @pytest.fixture

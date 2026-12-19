@@ -15,7 +15,7 @@ from wsgi import app
 # Contrôle CSRF sauté pendant les tests (comme Laravel) ; exceptions remontées à pytest.
 app.testing = True
 
-from flask_artisan import DB, Cache
+from flask_artisan import DB, Cache, Clock
 
 
 @pytest.fixture
@@ -23,6 +23,7 @@ def client():
     with app.app_context():
         DB.create_all()
     yield app.test_client()
+    Clock.restore()  # un test qui fige l'heure ne la laisse pas figée pour les suivants
     with app.app_context():
         DB.drop_all()
         Cache.flush()

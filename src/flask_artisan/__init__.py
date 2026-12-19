@@ -1,5 +1,6 @@
 from flask_artisan.env import env  # noqa: I001 — env en premier : config/*.py l'importe
 from flask_artisan.application import Application
+from flask_artisan.clock import Clock
 from flask_artisan.config import Repository
 from flask_artisan.container import BindingResolutionError, Container
 from flask_artisan.facades import (
@@ -34,6 +35,7 @@ __all__ = [
     "Auth",
     "BindingResolutionError",
     "Cache",
+    "Clock",
     "Config",
     "Container",
     "Event",

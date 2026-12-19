@@ -2,10 +2,11 @@ import os
 import threading
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 
 from sqlalchemy import JSON, Index, String
 
+from flask_artisan.clock import Clock
 from flask_artisan.database import Mapped, Model, column
 
 _clock = threading.Lock()
@@ -45,7 +46,7 @@ class DatabaseNotification(Model):
 
     def mark_as_read(self) -> "DatabaseNotification":
         if self.read_at is None:
-            self.read_at = datetime.now(timezone.utc)
+            self.read_at = Clock.now()
             self.save()
         return self
 

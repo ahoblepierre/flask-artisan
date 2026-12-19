@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import String, delete, update
 
+from flask_artisan.clock import Clock
 from flask_artisan.database import Mapped, Model, column
 from flask_artisan.database.model import _commit, _db
 
@@ -88,7 +89,7 @@ def find_token(plain: str, expiration=None) -> PersonalAccessToken | None:
         row = PersonalAccessToken.where("token", _digest(secret)).first()
     if row is None or (sep and row.id != int(legacy_id)):
         return None
-    now = datetime.now(timezone.utc)
+    now = Clock.now()
     if lifetime is not None and now - _utc(row.created_at) > lifetime:
         if not busy:
             db.session.execute(delete(PersonalAccessToken).where(PersonalAccessToken.id == row.id))

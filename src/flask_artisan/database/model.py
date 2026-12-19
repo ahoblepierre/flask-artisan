@@ -7,6 +7,7 @@ from typing import Any, ClassVar
 from sqlalchemy import DateTime, Integer, MetaData, String, event, inspect, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, MappedColumn, mapped_column
 
+from flask_artisan.clock import Clock
 from flask_artisan.database import relations
 from flask_artisan.database.query import Builder, ModelNotFound
 
@@ -195,7 +196,7 @@ class Model(DeclarativeBase):
 
     def save(self) -> "Model":
         if self.timestamps:
-            now = datetime.now(timezone.utc)
+            now = Clock.now()
             if getattr(self, "created_at", None) is None:
                 self.created_at = now
             self.updated_at = now
@@ -209,7 +210,7 @@ class Model(DeclarativeBase):
 
     def delete(self) -> None:
         if isinstance(self, SoftDeletes):
-            self.deleted_at = datetime.now(timezone.utc)
+            self.deleted_at = Clock.now()
             self.save()
             return
         self._hard_delete()

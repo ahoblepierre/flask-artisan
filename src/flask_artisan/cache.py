@@ -13,7 +13,6 @@ import re
 import secrets
 import tempfile
 import threading
-import time
 from contextlib import contextmanager
 from datetime import timedelta
 from functools import cache
@@ -23,6 +22,7 @@ import click
 from flask import current_app
 from flask.cli import with_appcontext
 
+from flask_artisan.clock import Clock
 from flask_artisan.queue.serialization import dump, load
 
 try:
@@ -251,11 +251,11 @@ class Lock:
         return self._run(callback)
 
     def block(self, seconds, callback=None):
-        deadline = time.time() + seconds
+        deadline = Clock.time() + seconds
         while not self.store._add(self._k, self._text, self._ttl):
-            if time.time() >= deadline:
+            if Clock.time() >= deadline:
                 raise LockTimeoutError(f"Verrou {self.name!r} toujours pris après {seconds} s.")
-            time.sleep(0.25)
+            Clock.sleep(0.25)
         return True if callback is None else self._run(callback)
 
     def release(self) -> bool:
@@ -291,7 +291,7 @@ class ArrayStore(Store):
 
     def _alive(self, k: str):
         entry = self._data.get(k)
-        if entry is not None and entry[0] is not None and entry[0] <= time.time():
+        if entry is not None and entry[0] is not None and entry[0] <= Clock.time():
             self._data.pop(k, None)  # pop : un autre thread a pu la supprimer
             return None
         return entry
@@ -302,7 +302,7 @@ class ArrayStore(Store):
             return entry[1] if entry else None
 
     def _put(self, k, text, seconds):
-        self._data[k] = (None if seconds is None else time.time() + seconds, text)
+        self._data[k] = (None if seconds is None else Clock.time() + seconds, text)
 
     def _add(self, k, text, seconds):
         with self._mutex:
@@ -384,7 +384,7 @@ class FileStore(Store):
             return None, None
         except (ValueError, KeyError, TypeError):
             return inode, _CORRUPT
-        if expires is not None and expires <= time.time():
+        if expires is not None and expires <= Clock.time():
             return inode, _STALE
         return inode, (expires, text)
 
@@ -426,7 +426,7 @@ class FileStore(Store):
         return entry[1] if entry else None
 
     def _put(self, k, text, seconds):
-        self._write(k, None if seconds is None else time.time() + seconds, text)
+        self._write(k, None if seconds is None else Clock.time() + seconds, text)
 
     @contextmanager
     def _locked(self):

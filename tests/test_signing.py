@@ -1,6 +1,6 @@
 import pytest
 
-from flask_artisan import Route, ValidateSignature, signed_url, signing
+from flask_artisan import Clock, Route, ValidateSignature, signed_url
 
 
 @pytest.fixture
@@ -32,8 +32,7 @@ def test_signed_url_with_expiry(app, client, monkeypatch):
     url = sign(app, id=3, expires=60)
     assert "expires=" in url
     client.get(url).assert_ok()
-    now = signing._now()
-    monkeypatch.setattr(signing, "_now", lambda: now + 61)
+    Clock.travel(seconds=61)
     response = client.get(url)
     assert response.status_code == 403
     assert response.get_json() == {"message": "Invalid signature."}
@@ -113,7 +112,7 @@ def test_query_moved_into_path_is_forbidden(named_app, monkeypatch):
     with named_app.test_request_context():
         url = signed_url("s", expires=60, name="report")
     assert client.get(_moved_query(url)).status_code == 403
-    monkeypatch.setattr(signing, "_now", lambda: signing.time.time() + 3600)
+    Clock.travel(hours=1)
     assert client.get(_moved_query(url)).status_code == 403
 
 
