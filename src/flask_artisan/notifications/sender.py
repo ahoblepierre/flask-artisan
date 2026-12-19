@@ -1,8 +1,9 @@
+import inspect
 import json
 import logging
 from email.utils import formataddr
 
-from flask_artisan.notifications.base import Notification
+from flask_artisan.notifications.base import Notification, ShouldDispatchAfterCommit
 from flask_artisan.notifications.models import DatabaseNotification
 from flask_artisan.notifications.notifiable import AnonymousNotifiable
 from flask_artisan.queue import Job, ShouldQueue
@@ -50,6 +51,25 @@ class NotificationSender:
         # Mode fake : un état du service, vu aussi par ceux qui le tiennent déjà (comme Mail).
         self._faking = False
         self._recorded: list = []
+        # Canaux de l'application (push, SMS…) : nom -> classe avec send(notifiable, notification).
+        self._custom: dict[str, type] = {}
+
+    def channel(self, name: str, channel_class: type) -> None:
+        """Enregistre un canal : `via()` peut renvoyer `name`, `to_<name>()` fournit le contenu."""
+        if not isinstance(name, str) or not name.isidentifier() or name in CHANNELS:
+            raise ValueError(
+                f"Nom de canal invalide : {name!r} (un identifiant Python, "
+                f"différent de {', '.join(CHANNELS)})."
+            )
+        if not inspect.isclass(channel_class) or not callable(getattr(channel_class, "send", None)):
+            raise TypeError(
+                f"Le canal {name!r} doit être une classe avec une méthode "
+                "send(notifiable, notification)."
+            )
+        self._custom[name] = channel_class
+
+    def known_channels(self) -> tuple[str, ...]:
+        return (*CHANNELS, *self._custom)
 
     def fake(self) -> "NotificationFake":
         """Enregistre les notifications, sans rien envoyer ni mettre en file."""
@@ -61,7 +81,14 @@ class NotificationSender:
         self._faking = False
 
     def send(self, notifiables, notification) -> None:
-        notifiables = _as_list(notifiables)
+        notifiables = _as_list(notifiables)  # lus maintenant, pas au commit
+        if isinstance(notification, ShouldDispatchAfterCommit) and self._app.bound("db"):
+            # Dans un DB.transaction() : après le commit, jamais si annulée ; sinon, tout de suite.
+            self._app.make("db").after_commit(lambda: self._dispatch(notifiables, notification))
+            return
+        self._dispatch(notifiables, notification)
+
+    def _dispatch(self, notifiables, notification) -> None:
         if self._faking:
             self._record(notifiables, notification)
             return
@@ -102,10 +129,11 @@ class NotificationSender:
 
     def channels(self, notifiable, notification) -> list[str]:
         channels = list(notification.via(notifiable))
+        known = self.known_channels()
         for channel in channels:
-            if channel not in CHANNELS:
+            if channel not in known:
                 raise ValueError(
-                    f"Canal de notification inconnu : {channel!r} (connus : {', '.join(CHANNELS)})."
+                    f"Canal de notification inconnu : {channel!r} (connus : {', '.join(known)})."
                 )
         return channels
 
@@ -115,7 +143,10 @@ class NotificationSender:
         first = None
         for channel in channels:
             try:
-                getattr(self, f"_send_{channel}")(notifiable, notification)
+                if channel in self._custom:
+                    self._app.make(self._custom[channel]).send(notifiable, notification)
+                else:
+                    getattr(self, f"_send_{channel}")(notifiable, notification)
             except Exception as exc:  # noqa: BLE001 (relevée après les autres canaux)
                 first = _keep_first(first, exc)
         if first is not None:
@@ -196,7 +227,8 @@ class SendQueuedNotification(Job):
     def handle(self) -> None:
         from flask_artisan.helpers import app
 
-        if self.channel not in CHANNELS:
+        sender = app().make("notifications")
+        if self.channel not in sender.known_channels():
             raise TypeError(f"Canal invalide dans une notification en file : {self.channel!r}.")
         cls = import_class(self.notification_class, Notification)
         notification = cls.__new__(cls)
@@ -209,7 +241,7 @@ class SendQueuedNotification(Job):
             notifiable = AnonymousNotifiable()
             notifiable.routes = dict(self.notifiable.get("routes") or {})
         # Par son nom : le service partagé (mode fake compris), pas une nouvelle instance.
-        app().make("notifications").send_now(notifiable, notification, [self.channel])
+        sender.send_now(notifiable, notification, [self.channel])
 
 
 def _same(a, b) -> bool:
