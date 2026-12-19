@@ -57,7 +57,7 @@ def test_auth_api_with_bearer_sets_default_guard(client_for):
     with client.application.app_context():
         from flask_artisan.auth import PersonalAccessToken
 
-        assert PersonalAccessToken.find(int(token.split("|")[0])).last_used_at is not None
+        assert PersonalAccessToken.first().last_used_at is not None
 
 
 def test_auth_multiple_guards(client_for):
@@ -148,3 +148,27 @@ def test_login_route_needing_params_gives_401_not_500(client_for):
     client, _, _ = client_for(routes)
     response = client.get("/me", headers={"Accept": "text/html"})
     assert response.status_code == 401
+
+
+def test_auth_api_refuses_an_expired_bearer(client_for):
+    client, _, token = client_for(lambda: Route.get("/api/me", me).middleware("auth:api"))
+    app = client.application
+    app.make("config").set("auth.guards.api.expiration", 60)
+    with app.app_context():
+        from datetime import datetime, timedelta, timezone
+
+        from sqlalchemy import update
+
+        from flask_artisan import DB
+        from flask_artisan.auth import PersonalAccessToken
+
+        DB.session.execute(
+            update(PersonalAccessToken).values(
+                created_at=datetime.now(timezone.utc) - timedelta(minutes=61)
+            )
+        )
+        DB.session.commit()
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+    assert client.get("/api/me", headers=headers).status_code == 401
+    app.make("config").set("auth.guards.api.expiration", None)
+    assert client.get("/api/me", headers=headers).status_code == 401  # supprimé à l'expiration

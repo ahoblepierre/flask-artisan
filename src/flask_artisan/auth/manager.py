@@ -30,9 +30,10 @@ def _fingerprint(user) -> str:
 class Guard:
     """Résout l'utilisateur de la requête courante ; le résultat est gardé dans `g`."""
 
-    def __init__(self, name: str, model: type):
+    def __init__(self, name: str, model: type, options: dict | None = None):
         self.name = name
         self.model = model
+        self.options = options or {}  # le bloc du guard dans config/auth.py
 
     def user(self):
         if not has_request_context():
@@ -108,7 +109,7 @@ class TokenGuard(Guard):
         scheme, _, plain = request.headers.get("Authorization", "").partition(" ")
         if scheme.lower() != "bearer" or not plain.strip():
             return None
-        token = find_token(plain.strip())
+        token = find_token(plain.strip(), self.options.get("expiration"))
         user = None if token is None else self.model.find(token.user_id)
         if user is not None:
             user._access_token = token
@@ -160,7 +161,7 @@ class AuthManager:
             raise AuthenticationError(
                 "Déclarez le modèle utilisateur : 'model' dans config/auth.py."
             )
-        return DRIVERS[driver](name, model)
+        return DRIVERS[driver](name, model, guards[name])
 
     def should_use(self, name: str) -> None:
         """Guard par défaut pour la requête courante (comme shouldUse de Laravel)."""

@@ -4,6 +4,11 @@ Toutes les évolutions notables de Flask-Artisan. Format inspiré de [Keep a Cha
 
 ## [Non publié]
 
+### Sécurité
+
+- Tokens d'API : `expiration` (minutes depuis la création) dans le bloc d'un guard `token` de `config/auth.py` refuse puis supprime les tokens trop vieux, tokens déjà émis compris ; sans valeur, rien ne change (#82).
+- Tokens d'API : le token en clair est désormais un secret opaque, sans l'identifiant de sa ligne (`<id>|<secret>`). Les tokens déjà émis restent valides. Un code client qui découpait le token sur `|` doit cesser de le faire (#86).
+
 ## [0.10.2] - 2026-11-28
 
 ### Corrigé
