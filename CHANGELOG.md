@@ -4,6 +4,8 @@ Toutes les évolutions notables de Flask-Artisan. Format inspiré de [Keep a Cha
 
 ## [Non publié]
 
+## [0.15.0] - 2026-12-19
+
 ### Ajouté
 
 - `Immutable` : un modèle en ajout seul (`class Offer(Immutable, Model)`). `save()` refuse une ligne existante, `delete()` toujours, des écouteurs SQLAlchemy arrêtent les écritures qui contournent `save()`, et sous PostgreSQL un déclencheur refuse même le SQL direct. `mutable = ("status",)` liste les colonnes de suivi qu'on accepte de modifier. `create_immutable_trigger` / `drop_immutable_trigger` pour les migrations ; `create_all()` pose le déclencheur tout seul. Erreur : `ImmutableModelError` (#91).
@@ -212,6 +214,7 @@ Première version publique.
 - **Auth** : façade `Auth` (`attempt`, `validate`, `login`, `logout`, `user`…), guards session et token (tokens d'API en base façon Sanctum), hash automatique du mot de passe, middleware `auth` / `auth:api`, routes `/api/login`, `/api/user`, `/api/logout` dans le squelette.
 - **Console** : `flask make:controller|model|middleware|provider|command`, commandes du projet découvertes dans `app/console/commands/`, `flask route:list`.
 
+[0.15.0]: https://github.com/ahoblepierre/flask-artisan/releases/tag/v0.15.0
 [0.14.0]: https://github.com/ahoblepierre/flask-artisan/releases/tag/v0.14.0
 [0.13.0]: https://github.com/ahoblepierre/flask-artisan/releases/tag/v0.13.0
 [0.12.0]: https://github.com/ahoblepierre/flask-artisan/releases/tag/v0.12.0
