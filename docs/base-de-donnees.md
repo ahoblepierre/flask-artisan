@@ -62,6 +62,52 @@ Route.get("/orders/<uid>", lambda uid: Order.find_by_uid_or_fail(uid))
 - `uid` n'est jamais affectable en masse, même s'il figure dans `fillable` : un client ne choisit pas son identifiant. Ne le modifiez pas non plus à la main, il sert d'adresse.
 - La colonne est créée par `flask make:migration` comme les autres (contrainte `uq_<table>_uid`). **Ajouter `HasUid` à un modèle qui a déjà des lignes** : la colonne est obligatoire et unique, la migration générée échouera sur les lignes existantes. Dans la migration, créez la colonne en `nullable=True`, remplissez-la (`str(uuid.uuid4())` pour chaque ligne), puis passez-la à `nullable=False` avec la contrainte d'unicité.
 
+### Modèles en ajout seul : `Immutable`
+
+Pour un journal, un historique ou une preuve : une ligne qui ne doit jamais être modifiée ni supprimée.
+
+```python
+from flask_artisan.database import Immutable, Model
+
+class DeliveryOffer(Immutable, Model):
+    status: Mapped[str]
+    note: Mapped[str | None]
+    mutable = ("status",)     # facultatif : les colonnes de suivi qu'on accepte de modifier
+```
+
+```python
+offer = DeliveryOffer.create(status="pending", note="…")   # créer et lire : normal
+offer.update(status="accepted")                              # ok : status est dans mutable
+offer.update(note="autre")                                   # ImmutableModelError
+offer.delete()                                               # ImmutableModelError, toujours
+```
+
+Quatre protections, de la plus proche de l'application à la plus proche des données :
+
+1. `save()` (donc `update()`) lève `ImmutableModelError` sur une ligne déjà en base, sauf si seules des colonnes de `mutable` ont changé. Le changement refusé est annulé en mémoire.
+2. `delete()` lève toujours.
+3. Des écouteurs SQLAlchemy refusent les mêmes écritures quand elles contournent `save()` : `db.session.delete(offer)`, ou `offer.note = "x"` puis `db.session.commit()`.
+4. **Sous PostgreSQL**, un déclencheur refuse aussi le SQL direct, y compris un `UPDATE` ou un `DELETE` en masse (que les écouteurs ne voient pas). `create_all()` le crée tout seul ; dans une migration, ajoutez-le vous-même après la table :
+
+```python
+from flask_artisan.database import create_immutable_trigger, drop_immutable_trigger
+
+def upgrade():
+    op.create_table("delivery_offers", ...)
+    create_immutable_trigger("delivery_offers", mutable=("status",))
+
+def downgrade():
+    drop_immutable_trigger("delivery_offers")
+    op.drop_table("delivery_offers")
+```
+
+`flask make:migration` crée la table mais **n'ajoute pas** le déclencheur : ajoutez l'appel à la main, sinon la table n'est protégée que par le code Python. `create_immutable_trigger` peut être rappelée sans risque (elle remplace le déclencheur).
+
+- Avec `mutable`, `updated_at` est aussi modifiable (le framework la met à jour à chaque `save()`). Sans `mutable`, aucune colonne ne l'est.
+- Sous SQLite et MySQL il n'y a pas de déclencheur : seules les protections Python s'appliquent.
+- `TRUNCATE`, `DROP TABLE` et `ALTER TABLE` ne sont pas bloqués : la protection vise l'usage courant, pas un administrateur de base. Le déclencheur demande PostgreSQL 10 ou plus.
+- Les noms de table et de colonnes passés aux aides doivent être des identifiants simples (lettres, chiffres, `_`), sans schéma qualifié.
+
 ## Requêtes
 
 ```python
