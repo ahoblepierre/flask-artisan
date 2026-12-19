@@ -4,6 +4,14 @@ Toutes les évolutions notables de Flask-Artisan. Format inspiré de [Keep a Cha
 
 ## [Non publié]
 
+### Ajouté
+
+- `Clock` : une horloge unique, que les tests figent (`Clock.freeze(at)`), avancent (`Clock.travel(minutes=5)`) ou restaurent (`Clock.restore()`), aussi en gestionnaire de contexte. Les URL signées, la limitation de débit, le cache (`array` et `file`), le planificateur, les tokens d'API, les liens de mot de passe et de vérification et les horodatages des modèles la lisent ; sur une horloge figée, `Clock.sleep` avance l'heure sans attendre. Le `tests/conftest.py` du squelette la restaure après chaque test (#93).
+
+### Modifié
+
+- Les fonctions internes `signing._now`, `passwords._now`, `scheduling._now` et `scheduling._sleep` n'existent plus : un test qui les remplaçait utilise `Clock` (#93).
+
 ## [0.12.0] - 2026-12-19
 
 ### Ajouté

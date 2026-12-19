@@ -4,10 +4,10 @@ Les compteurs vivent dans le cache (store `cache.limiter`, sinon le store par d�
 """
 
 import hashlib
-import time
 
 from flask import current_app
 
+from flask_artisan.clock import Clock
 from flask_artisan.middleware import Middleware
 
 __all__ = ["RateLimiter", "ThrottleRequests"]
@@ -24,7 +24,7 @@ class RateLimiter:
 
     def hit(self, key: str, decay_seconds: int = 60) -> int:
         store = self._store()
-        store.add(key + ":timer", int(time.time()) + decay_seconds, decay_seconds)
+        store.add(key + ":timer", int(Clock.time()) + decay_seconds, decay_seconds)
         added = store.add(key, 0, decay_seconds)
         hits = store.increment(key)
         if not added and hits == 1:  # la clé a expiré entre add et increment : sinon, sans TTL
@@ -45,7 +45,7 @@ class RateLimiter:
         return max(0, max_attempts - self.attempts(key))
 
     def available_in(self, key: str) -> int:
-        return max(0, self._store().get(key + ":timer", 0) - int(time.time()))
+        return max(0, self._store().get(key + ":timer", 0) - int(Clock.time()))
 
     def clear(self, key: str) -> None:
         store = self._store()
@@ -103,7 +103,7 @@ class ThrottleRequests(Middleware):
                 "Retry-After": str(retry),
                 "X-RateLimit-Limit": str(limit),
                 "X-RateLimit-Remaining": "0",
-                "X-RateLimit-Reset": str(int(time.time()) + retry),
+                "X-RateLimit-Reset": str(int(Clock.time()) + retry),
             }
             return current_app.make_response(({"message": "Too Many Attempts."}, 429, headers))
 

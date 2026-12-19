@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime
 
 from flask import current_app, redirect, url_for
 from sqlalchemy import DateTime
@@ -6,6 +6,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from werkzeug.routing import BuildError
 
 from flask_artisan.auth.manager import AuthManager
+from flask_artisan.clock import Clock
 from flask_artisan.middleware import Middleware, expects_json
 
 UNVERIFIED = ({"message": "Your email address is not verified."}, 403)
@@ -34,7 +35,7 @@ class MustVerifyEmail:
         return self.email_verified_at is not None
 
     def mark_email_as_verified(self) -> None:
-        self.email_verified_at = datetime.now(timezone.utc)
+        self.email_verified_at = Clock.now()
         self.save()
 
     def send_email_verification_notification(self) -> None:

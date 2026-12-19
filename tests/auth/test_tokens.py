@@ -178,3 +178,13 @@ def test_invalid_expiration_is_a_developer_error(user, bad):
     plain = user.create_token("mobile")
     with pytest.raises(AuthenticationError, match="expiration"):
         find_token(plain, expiration=bad)
+
+
+def test_token_expires_with_the_simulated_clock(user):
+    from flask_artisan import Clock
+
+    plain = user.create_token("mobile")
+    Clock.travel(minutes=59)
+    assert find_token(plain, expiration=60) is not None
+    Clock.travel(minutes=2)
+    assert find_token(plain, expiration=60) is None

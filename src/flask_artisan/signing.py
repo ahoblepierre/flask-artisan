@@ -1,17 +1,13 @@
 import hashlib
 import hmac
-import time
 from urllib.parse import unquote, urlsplit
 
 from flask import current_app, has_request_context, request, url_for
 
+from flask_artisan.clock import Clock
 from flask_artisan.middleware import Middleware
 
 INVALID = ({"message": "Invalid signature."}, 403)
-
-
-def _now() -> float:
-    return time.time()
 
 
 def _sign(message: str) -> str:
@@ -44,7 +40,7 @@ def signed_url(endpoint: str, expires: int | None = None, **values) -> str:
     """
     external = values.pop("_external", False)
     if expires is not None:
-        values["expires"] = int(_now()) + expires
+        values["expires"] = int(Clock.time()) + expires
     relative = url_for(endpoint, **values)
     path, query = _canonical(relative)
     if "?" in path:
@@ -74,7 +70,7 @@ def has_valid_signature(req) -> bool:
     for param in rest:
         if param.startswith("expires="):
             try:
-                return int(param.removeprefix("expires=")) > _now()
+                return int(param.removeprefix("expires=")) > Clock.time()
             except ValueError:
                 return False
     return True

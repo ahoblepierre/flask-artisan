@@ -8,13 +8,10 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import DateTime, String, delete
 from sqlalchemy.exc import IntegrityError
 
+from flask_artisan.clock import Clock
 from flask_artisan.database import Mapped, Model, column
 from flask_artisan.database.model import _commit, _db
 from flask_artisan.helpers import config
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def _digest(token: str) -> str:
@@ -58,11 +55,11 @@ class Password:
         expire = timedelta(minutes=config("auth.passwords.expire", 60))
         # Purge des jetons expirés : la table ne garde que les demandes en cours.
         db.session.execute(
-            delete(PasswordResetToken).where(PasswordResetToken.created_at <= _now() - expire)
+            delete(PasswordResetToken).where(PasswordResetToken.created_at <= Clock.now() - expire)
         )
         row = db.session.get(PasswordResetToken, email)
         throttle = timedelta(seconds=config("auth.passwords.throttle", 60))
-        if row is not None and _aware(row.created_at) + throttle > _now():
+        if row is not None and _aware(row.created_at) + throttle > Clock.now():
             return cls.RESET_THROTTLED
         token = secrets.token_hex(32)
         if row is None:
@@ -70,7 +67,7 @@ class Password:
             row.email = email
             db.session.add(row)
         row.token = _digest(token)
-        row.created_at = _now()
+        row.created_at = Clock.now()
         try:
             _commit(db)
         except IntegrityError:
@@ -89,7 +86,7 @@ class Password:
         expire = timedelta(minutes=config("auth.passwords.expire", 60))
         if (
             row is None
-            or _aware(row.created_at) + expire <= _now()
+            or _aware(row.created_at) + expire <= Clock.now()
             or not hmac.compare_digest(row.token, _digest(token))
         ):
             return cls.INVALID_TOKEN

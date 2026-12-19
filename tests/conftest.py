@@ -4,6 +4,7 @@ from contextlib import contextmanager
 import pytest
 
 from flask_artisan.application import Application
+from flask_artisan.clock import Clock
 from flask_artisan.providers import ServiceProvider
 
 DEFAULT_APP = {
@@ -37,6 +38,12 @@ def make_project(tmp_path):
 def reset_application():
     yield
     Application.set_instance(None)
+
+
+@pytest.fixture(autouse=True)
+def reset_clock():
+    yield
+    Clock.restore()
 
 
 @pytest.fixture

@@ -5,7 +5,6 @@ import importlib.util
 import inspect
 import re
 import shlex
-import time
 import traceback
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -14,6 +13,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import click
 from flask import current_app
 from flask.cli import with_appcontext
+
+from flask_artisan.clock import Clock
 
 # (minimum, maximum) de chaque champ : minute, heure, jour du mois, mois, jour de semaine.
 _FIELDS = ((0, 59), (0, 23), (1, 31), (1, 12), (0, 7))
@@ -419,14 +420,6 @@ class Schedule:
             self._app.call(event.target, **named, **event.kwargs)
 
 
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
-def _sleep(seconds: float) -> None:
-    time.sleep(seconds)
-
-
 def _schedule():
     schedule = current_app.make("schedule")
     try:
@@ -440,7 +433,7 @@ def _schedule():
 @with_appcontext
 def schedule_run():
     """Exécute les tâches planifiées dues à cette minute (à lancer par cron chaque minute)."""
-    if not _schedule().run_due(_now(), click.echo):
+    if not _schedule().run_due(Clock.now(), click.echo):
         raise SystemExit(1)
 
 
@@ -454,9 +447,9 @@ def schedule_work():
     last = None
     try:
         while True:
-            now = _now()
-            _sleep(60 - now.second - now.microsecond / 1_000_000)
-            minute = _now().replace(second=0, microsecond=0)
+            now = Clock.now()
+            Clock.sleep(60 - now.second - now.microsecond / 1_000_000)
+            minute = Clock.now().replace(second=0, microsecond=0)
             # Réveil en avance ou horloge qui recule : une minute n'est jamais rejouée.
             if last is not None and minute <= last:
                 continue
@@ -477,7 +470,7 @@ def schedule_list():
     if not events:
         click.echo("Aucune tâche planifiée.")
         return
-    default, now = schedule.timezone(), _now()
+    default, now = schedule.timezone(), Clock.now()
     rows = [("Expression", "Prochaine exécution", "Tâche")]
     for event in events:
         upcoming = event.next_run(now, default)

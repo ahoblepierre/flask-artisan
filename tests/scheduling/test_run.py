@@ -6,7 +6,7 @@ import click
 import pytest
 from conftest import project_modules
 
-from flask_artisan import Cache, Queue, scheduling
+from flask_artisan import Cache, Clock, Queue
 
 NOW = datetime(2026, 11, 27, 8, 0, tzinfo=ZoneInfo("UTC"))
 
@@ -42,10 +42,8 @@ def exit2():
 
 
 @pytest.fixture
-def run(scheduled, monkeypatch):
+def run(scheduled):
     """Écrit le planning, puis renvoie (app, invoke) ; `invoke()` lance schedule:run à NOW."""
-    state = {"now": NOW}
-    monkeypatch.setattr(scheduling, "_now", lambda: state["now"])
 
     def _make(source: str):
         app = scheduled(HEADER + source)
@@ -54,7 +52,7 @@ def run(scheduled, monkeypatch):
         )
 
         def invoke(now=None):
-            state["now"] = now or NOW
+            Clock.freeze(now or NOW)
             return app.test_cli_runner().invoke(args=["schedule:run"])
 
         return app, invoke

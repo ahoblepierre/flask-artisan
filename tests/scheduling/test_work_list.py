@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from flask_artisan import scheduling
+from flask_artisan import Clock
 from flask_artisan.scheduling import Event
 
 UTC = ZoneInfo("UTC")
@@ -50,19 +50,18 @@ def test_next_run_is_fast():
 
 
 @pytest.fixture
-def cli(scheduled, monkeypatch):
-    state = {"now": NOW}
-    monkeypatch.setattr(scheduling, "_now", lambda: state["now"])
+def cli(scheduled):
+    Clock.freeze(NOW)
 
     def _make(source: str):
         app = scheduled(source)
-        return app, state, lambda *args: app.test_cli_runner().invoke(args=list(args))
+        return app, lambda *args: app.test_cli_runner().invoke(args=list(args))
 
     return _make
 
 
 def test_list_shows_table(cli):
-    _, _, invoke = cli(
+    _, invoke = cli(
         """
         from flask_artisan import Schedule
         Schedule.command("emails:send").daily_at("08:00")
@@ -79,7 +78,7 @@ def test_list_shows_table(cli):
 
 
 def test_list_empty(cli):
-    _, _, invoke = cli("")
+    _, invoke = cli("")
     result = invoke("schedule:list")
     assert result.exit_code == 0
     assert "Aucune tâche planifiée." in result.output
@@ -104,17 +103,17 @@ Schedule.call(tick).every_minute()
 
 
 def test_work_runs_each_minute_then_stops(cli, monkeypatch):
-    app, state, invoke = cli(WORK)
-    state["now"] = NOW + timedelta(seconds=30)
+    app, invoke = cli(WORK)
+    Clock.freeze(NOW + timedelta(seconds=30))
     sleeps = []
 
     def fake_sleep(seconds):
         sleeps.append(seconds)
         if len(sleeps) == 3:
             raise KeyboardInterrupt
-        state["now"] = state["now"].replace(second=0) + timedelta(minutes=1)
+        Clock.freeze(Clock.now().replace(second=0) + timedelta(minutes=1))
 
-    monkeypatch.setattr(scheduling, "_sleep", fake_sleep)
+    monkeypatch.setattr(Clock, "sleep", fake_sleep)
     result = invoke("schedule:work")
     assert result.exit_code == 0, result.output
     log = app.base_path("routes/console.py.log").read_text().split()
@@ -134,7 +133,7 @@ def test_next_run_visits_repeated_hour():
 
 
 def test_work_does_not_replay_a_minute(cli, monkeypatch):
-    app, state, invoke = cli(WORK)
+    app, invoke = cli(WORK)
     sleeps = []
 
     def fake_sleep(seconds):
@@ -143,11 +142,11 @@ def test_work_does_not_replay_a_minute(cli, monkeypatch):
             raise KeyboardInterrupt
         # Réveil en avance : l'horloge reste dans la minute déjà traitée au 2e tour.
         if len(sleeps) == 1:
-            state["now"] = NOW + timedelta(minutes=1)
+            Clock.freeze(NOW + timedelta(minutes=1))
         else:
-            state["now"] = NOW + timedelta(minutes=1, seconds=59)
+            Clock.freeze(NOW + timedelta(minutes=1, seconds=59))
 
-    monkeypatch.setattr(scheduling, "_sleep", fake_sleep)
+    monkeypatch.setattr(Clock, "sleep", fake_sleep)
     result = invoke("schedule:work")
     assert result.exit_code == 0, result.output
     assert len(app.base_path("routes/console.py.log").read_text().split()) == 1

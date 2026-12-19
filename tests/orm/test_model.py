@@ -205,3 +205,15 @@ def test_timestamps_aware_after_reload(db_app):
     again = MUser.find(user.id)
     assert again.created_at.tzinfo is not None
     assert again.created_at == user.created_at
+
+
+def test_timestamps_follow_the_simulated_clock(db_app):
+    from datetime import datetime, timezone
+
+    from flask_artisan import Clock
+
+    db_app()
+    at = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
+    with Clock.freeze(at):
+        row = MUser.create(name="a")
+    assert row.created_at == row.updated_at == at
