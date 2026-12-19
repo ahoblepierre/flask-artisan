@@ -4,6 +4,10 @@ Toutes les évolutions notables de Flask-Artisan. Format inspiré de [Keep a Cha
 
 ## [Non publié]
 
+### Ajouté
+
+- Notifications : `Notification.channel("push", PushChannel)` enregistre un canal personnalisé (push, SMS…), utilisable dans `via()`, en file et sous `Notification.fake()` (#89).
+
 ## [0.10.2] - 2026-11-28
 
 ### Corrigé
