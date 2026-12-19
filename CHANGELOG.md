@@ -4,6 +4,8 @@ Toutes les évolutions notables de Flask-Artisan. Format inspiré de [Keep a Cha
 
 ## [Non publié]
 
+## [0.13.0] - 2026-12-19
+
 ### Ajouté
 
 - `Clock` : une horloge unique, que les tests figent (`Clock.freeze(at)`), avancent (`Clock.travel(minutes=5)`) ou restaurent (`Clock.restore()`), aussi en gestionnaire de contexte. Les URL signées, la limitation de débit, le cache (`array` et `file`), le planificateur, les tokens d'API, les liens de mot de passe et de vérification et les horodatages des modèles la lisent ; sur une horloge figée, `Clock.sleep` avance l'heure sans attendre. Le `tests/conftest.py` du squelette la restaure après chaque test (#93).
@@ -199,6 +201,7 @@ Première version publique.
 - **Auth** : façade `Auth` (`attempt`, `validate`, `login`, `logout`, `user`…), guards session et token (tokens d'API en base façon Sanctum), hash automatique du mot de passe, middleware `auth` / `auth:api`, routes `/api/login`, `/api/user`, `/api/logout` dans le squelette.
 - **Console** : `flask make:controller|model|middleware|provider|command`, commandes du projet découvertes dans `app/console/commands/`, `flask route:list`.
 
+[0.13.0]: https://github.com/ahoblepierre/flask-artisan/releases/tag/v0.13.0
 [0.12.0]: https://github.com/ahoblepierre/flask-artisan/releases/tag/v0.12.0
 [0.11.0]: https://github.com/ahoblepierre/flask-artisan/releases/tag/v0.11.0
 [0.10.2]: https://github.com/ahoblepierre/flask-artisan/releases/tag/v0.10.2
