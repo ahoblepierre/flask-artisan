@@ -1,2 +1,2 @@
-flask-artisan>=0.13,<0.14
+flask-artisan>=0.14,<0.15
 pytest

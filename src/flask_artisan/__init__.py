@@ -27,7 +27,7 @@ from flask_artisan.route_provider import RouteServiceProvider
 from flask_artisan.routing import RouteError, Router
 from flask_artisan.signing import ValidateSignature, signed_url
 
-__version__ = "0.13.0"
+__version__ = "0.14.0"
 
 __all__ = [
     "DB",
