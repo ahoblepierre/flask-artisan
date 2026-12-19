@@ -67,6 +67,7 @@ nav:
   - Données:
       - Base de données: base-de-donnees.md
       - Cache: cache.md
+      - Réglages persistants: reglages.md
       - Stockage de fichiers: stockage.md
   - Tâches de fond:
       - Événements: evenements.md
