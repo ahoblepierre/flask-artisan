@@ -3,7 +3,7 @@ import json
 import logging
 from email.utils import formataddr
 
-from flask_artisan.notifications.base import Notification
+from flask_artisan.notifications.base import Notification, ShouldDispatchAfterCommit
 from flask_artisan.notifications.models import DatabaseNotification
 from flask_artisan.notifications.notifiable import AnonymousNotifiable
 from flask_artisan.queue import Job, ShouldQueue
@@ -81,7 +81,14 @@ class NotificationSender:
         self._faking = False
 
     def send(self, notifiables, notification) -> None:
-        notifiables = _as_list(notifiables)
+        notifiables = _as_list(notifiables)  # lus maintenant, pas au commit
+        if isinstance(notification, ShouldDispatchAfterCommit) and self._app.bound("db"):
+            # Dans un DB.transaction() : après le commit, jamais si annulée ; sinon, tout de suite.
+            self._app.make("db").after_commit(lambda: self._dispatch(notifiables, notification))
+            return
+        self._dispatch(notifiables, notification)
+
+    def _dispatch(self, notifiables, notification) -> None:
         if self._faking:
             self._record(notifiables, notification)
             return
