@@ -4,10 +4,13 @@ Toutes les évolutions notables de Flask-Artisan. Format inspiré de [Keep a Cha
 
 ## [Non publié]
 
+## [0.11.0] - 2026-12-19
+
 ### Ajouté
 
 - Notifications : `Notification.channel("push", PushChannel)` enregistre un canal personnalisé (push, SMS…), utilisable dans `via()`, en file et sous `Notification.fake()` (#89).
 - Notifications : `ShouldDispatchAfterCommit` envoie (ou met en file) une notification après la validation du `DB.transaction()` en cours, et jamais si la transaction est annulée ; hors transaction, l'envoi reste immédiat. `DB.after_commit(callback)` en est la brique (#90).
+- Documentation : page [CORS](https://ahoblepierre.github.io/flask-artisan/cors/) avec Flask-CORS, qui fonctionne tel quel sur les routes `Route.*` (#88).
 
 ### Sécurité
 
@@ -178,6 +181,7 @@ Première version publique.
 - **Auth** : façade `Auth` (`attempt`, `validate`, `login`, `logout`, `user`…), guards session et token (tokens d'API en base façon Sanctum), hash automatique du mot de passe, middleware `auth` / `auth:api`, routes `/api/login`, `/api/user`, `/api/logout` dans le squelette.
 - **Console** : `flask make:controller|model|middleware|provider|command`, commandes du projet découvertes dans `app/console/commands/`, `flask route:list`.
 
+[0.11.0]: https://github.com/ahoblepierre/flask-artisan/releases/tag/v0.11.0
 [0.10.2]: https://github.com/ahoblepierre/flask-artisan/releases/tag/v0.10.2
 [0.10.1]: https://github.com/ahoblepierre/flask-artisan/releases/tag/v0.10.1
 [0.10.0]: https://github.com/ahoblepierre/flask-artisan/releases/tag/v0.10.0
