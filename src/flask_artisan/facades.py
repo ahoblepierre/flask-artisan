@@ -54,6 +54,10 @@ class Cache(Facade):
     accessor = "cache"
 
 
+class Setting(Facade):
+    accessor = "settings"
+
+
 class Storage(Facade):
     accessor = "filesystem"
 

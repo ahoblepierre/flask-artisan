@@ -71,6 +71,8 @@ class Application(Flask, Container):
         mailer = Mailer(self)
         # Résolu à la demande : importer les notifications enregistre leur table.
         self.singleton("notifications", _notification_sender)
+        # Idem : importer les réglages enregistre la table `settings`.
+        self.singleton("settings", _settings_manager)
         self.instance("mail", mailer)
         self.instance(Mailer, mailer)
         queue = QueueManager(self)
@@ -186,6 +188,12 @@ def _trusted_proxies(value) -> int:
             f"app.trusted_proxies (TRUSTED_PROXIES) : entier ≥ 0 attendu, reçu {value!r}."
         )
     return number
+
+
+def _settings_manager(app):
+    from flask_artisan.settings import SettingsManager
+
+    return SettingsManager(app)
 
 
 def _notification_sender(app):

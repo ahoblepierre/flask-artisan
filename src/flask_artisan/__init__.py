@@ -17,6 +17,7 @@ from flask_artisan.facades import (
     RateLimiter,
     Route,
     Schedule,
+    Setting,
     Storage,
 )
 from flask_artisan.csrf import VerifyCsrfToken
@@ -54,6 +55,7 @@ __all__ = [
     "Router",
     "Schedule",
     "ServiceProvider",
+    "Setting",
     "Storage",
     "ValidateSignature",
     "VerifyCsrfToken",

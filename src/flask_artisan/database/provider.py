@@ -27,3 +27,6 @@ class DatabaseServiceProvider(ServiceProvider):
         # Comme l'autoload de Laravel : toutes les relations par nom trouvent leur modèle.
         if self.app.app_path("models").is_dir():
             import_models(self.app)
+        # Un projet qui déclare des réglages a la table `settings` (flask make:migration).
+        if self.app.make("config").get("settings.catalog"):
+            import flask_artisan.settings  # noqa: F401 — l'import enregistre la table

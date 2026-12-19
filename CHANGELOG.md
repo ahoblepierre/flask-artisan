@@ -7,6 +7,7 @@ Toutes les évolutions notables de Flask-Artisan. Format inspiré de [Keep a Cha
 ### Ajouté
 
 - `Immutable` : un modèle en ajout seul (`class Offer(Immutable, Model)`). `save()` refuse une ligne existante, `delete()` toujours, des écouteurs SQLAlchemy arrêtent les écritures qui contournent `save()`, et sous PostgreSQL un déclencheur refuse même le SQL direct. `mutable = ("status",)` liste les colonnes de suivi qu'on accepte de modifier. `create_immutable_trigger` / `drop_immutable_trigger` pour les migrations ; `create_all()` pose le déclencheur tout seul. Erreur : `ImmutableModelError` (#91).
+- `Setting` : des réglages modifiables à l'exécution. Le catalogue se déclare dans `config/settings.py` (`SettingDef(clé, libellé, défaut, min, max)`, type déduit du défaut et strict) ; `Setting.get` retombe sur le défaut quand la ligne manque, est illisible ou sort des bornes ; `Setting.set(clé, valeur, actor, reason)` refuse hors bornes et émet `SettingChanged` dans la transaction, pour y écrire la trace d'audit. Valeurs en cache (vidé après le commit), table `settings` (#92).
 
 ## [0.14.0] - 2026-12-19
 
