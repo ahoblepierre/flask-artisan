@@ -410,3 +410,17 @@ def test_auth_install_conflict_writes_nothing(artisan):
     assert existing.read_text() == "mine"
     assert not app.base_path("routes/auth.py").exists()
     assert not app.base_path("tests/test_auth_flows.py").exists()
+
+
+def test_make_action(artisan):
+    from flask_artisan import Action
+
+    app, run = artisan
+    result = run("make:action", "CreateOrder")
+    assert result.exit_code == 0, result.output
+    path = app.base_path("app/actions/create_order.py")
+    cls = load(path).CreateOrder
+    assert issubclass(cls, Action) and callable(cls.execute)
+    assert "CreateOrder.run(" in result.output
+    assert "from app.actions.create_order import CreateOrder" in result.output
+    assert_ruff_clean(path)

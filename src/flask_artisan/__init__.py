@@ -1,4 +1,5 @@
 from flask_artisan.env import env  # noqa: I001 — env en premier : config/*.py l'importe
+from flask_artisan.actions import Action
 from flask_artisan.application import Application
 from flask_artisan.clock import Clock
 from flask_artisan.config import Repository
@@ -30,6 +31,7 @@ __version__ = "0.13.0"
 
 __all__ = [
     "DB",
+    "Action",
     "App",
     "Application",
     "Auth",

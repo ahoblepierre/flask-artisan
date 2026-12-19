@@ -62,6 +62,8 @@ nav:
       - Limitation de débit et verrous: limitation-de-debit.md
       - Tests HTTP: tests-http.md
       - Horloge simulée: horloge.md
+  - Logique métier:
+      - Actions: actions.md
   - Données:
       - Base de données: base-de-donnees.md
       - Cache: cache.md
