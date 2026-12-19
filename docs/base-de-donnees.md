@@ -34,6 +34,34 @@ class Post(Model):
     tags = belongs_to_many("Tag")         # table pivot post_tag
 ```
 
+### Identifiant public : `HasUid`
+
+L'identifiant entier finit dans les URL et les réponses (`/orders/1`, `/orders/2`…) : il est énumérable et dévoile le nombre de lignes. `HasUid` ajoute un `uid` aléatoire (UUID v4 en texte, unique) et le met à la place de l'`id` dans les réponses :
+
+```python
+from flask_artisan.database import HasUid, Mapped, Model
+
+
+class Order(Model, HasUid):
+    total: Mapped[int]
+
+
+order = Order.create(total=5)
+order.uid                                  # "2268a716-7449-4841-b43b-e29ee3477647"
+order.to_dict()                            # {"uid": "2268…", "total": 5, …} : pas d'id
+Order.find_by_uid(uid)                     # None si inconnu (ou si ce n'est pas une chaîne)
+Order.find_by_uid_or_fail(uid)             # ModelNotFound : 404 pendant une requête
+```
+
+```python
+Route.get("/orders/<uid>", lambda uid: Order.find_by_uid_or_fail(uid))
+```
+
+- La clé entière reste la clé interne : relations, clés étrangères, `Order.find(1)`. Seule la sortie JSON change (`to_dict`, donc la réponse d'un controller).
+- Une colonne de clé étrangère vers un autre modèle (`user_id`) reste visible : mettez-la dans `hidden` si elle ne doit pas sortir, et exposez plutôt le `uid` du parent.
+- `uid` n'est jamais affectable en masse, même s'il figure dans `fillable` : un client ne choisit pas son identifiant. Ne le modifiez pas non plus à la main, il sert d'adresse.
+- La colonne est créée par `flask make:migration` comme les autres (contrainte `uq_<table>_uid`). **Ajouter `HasUid` à un modèle qui a déjà des lignes** : la colonne est obligatoire et unique, la migration générée échouera sur les lignes existantes. Dans la migration, créez la colonne en `nullable=True`, remplissez-la (`str(uuid.uuid4())` pour chaque ligne), puis passez-la à `nullable=False` avec la contrainte d'unicité.
+
 ## Requêtes
 
 ```python
