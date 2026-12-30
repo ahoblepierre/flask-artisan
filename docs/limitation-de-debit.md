@@ -38,6 +38,8 @@ with Route.middleware("auth:api", "throttle:60,1"):   # auth d'abord : limite pa
 
 **Compteurs partagés.** Le compteur est lié à la limite et à la personne, pas à la route : toutes les routes en `throttle:60,1` partagent le même compteur pour un client (comme Laravel), alors que `throttle:5,1` en a un autre. Quand deux limites s'appliquent (le groupe `api` et le login), chacune compte, et les en-têtes `X-RateLimit-*` sont ceux de la plus proche de la route.
 
+Une route peut déclarer la même limite que son groupe : placée après `auth`, elle compte alors par compte, et la limite du groupe par IP. Sans `auth`, la requête ne compte qu'une fois.
+
 **Un compteur à part.** Un troisième paramètre nomme le compteur, pour qu'une action ne consomme pas le quota d'une autre de même limite :
 
 ```python
