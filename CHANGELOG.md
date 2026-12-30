@@ -4,6 +4,12 @@ Toutes les évolutions notables de Flask-Artisan. Format inspiré de [Keep a Cha
 
 ## [Non publié]
 
+## [0.10.4] - 2026-12-30
+
+### Corrigé
+
+- `throttle` : une limite de route identique à celle de son groupe disparaissait sans erreur ; il ne restait que celle du groupe, comptée par IP. Les deux s'appliquent désormais (#116).
+
 ## [0.10.3] - 2026-12-30
 
 ### Ajouté
@@ -174,6 +180,7 @@ Première version publique.
 - **Auth** : façade `Auth` (`attempt`, `validate`, `login`, `logout`, `user`…), guards session et token (tokens d'API en base façon Sanctum), hash automatique du mot de passe, middleware `auth` / `auth:api`, routes `/api/login`, `/api/user`, `/api/logout` dans le squelette.
 - **Console** : `flask make:controller|model|middleware|provider|command`, commandes du projet découvertes dans `app/console/commands/`, `flask route:list`.
 
+[0.10.4]: https://github.com/ahoblepierre/flask-artisan/releases/tag/v0.10.4
 [0.10.3]: https://github.com/ahoblepierre/flask-artisan/releases/tag/v0.10.3
 [0.10.2]: https://github.com/ahoblepierre/flask-artisan/releases/tag/v0.10.2
 [0.10.1]: https://github.com/ahoblepierre/flask-artisan/releases/tag/v0.10.1
