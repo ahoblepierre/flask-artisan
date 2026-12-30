@@ -83,12 +83,17 @@ def _identity(request) -> str:
 
 
 class ThrottleRequests(Middleware):
-    """`throttle:<max>,<minutes>` : au-delà de `max` requêtes par fenêtre, réponse 429."""
+    """`throttle:<max>,<minutes>[,<nom>]` : au-delà de `max` requêtes par fenêtre, réponse 429.
 
-    def handle(self, request, next, max_attempts="60", decay_minutes="1"):
+    Sans nom, toutes les routes de même limite partagent le compteur de la personne.
+    """
+
+    def handle(self, request, next, max_attempts="60", decay_minutes="1", name=""):
         limit = _positive(max_attempts, "le nombre de requêtes")
         minutes = _positive(decay_minutes, "la durée en minutes")
         signature = f"{limit}|{minutes}|{_identity(request)}"
+        if name:  # sans nom, la clé ne change pas : les compteurs en cours survivent
+            signature += f"|{name}"
         key = "throttle:" + hashlib.sha1(signature.encode()).hexdigest()
         limiter = current_app.make(RateLimiter)
 
