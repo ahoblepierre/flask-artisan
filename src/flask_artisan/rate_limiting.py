@@ -88,6 +88,9 @@ class ThrottleRequests(Middleware):
     Sans nom, toutes les routes de même limite partagent le compteur de la personne.
     """
 
+    # Une limite de route égale à celle du groupe doit passer après `auth`, pour compter par compte.
+    repeatable = True
+
     def handle(self, request, next, max_attempts="60", decay_minutes="1", name=""):
         limit = _positive(max_attempts, "le nombre de requêtes")
         minutes = _positive(decay_minutes, "la durée en minutes")
@@ -95,6 +98,10 @@ class ThrottleRequests(Middleware):
         if name:  # sans nom, la clé ne change pas : les compteurs en cours survivent
             signature += f"|{name}"
         key = "throttle:" + hashlib.sha1(signature.encode()).hexdigest()
+        counted = request.environ.setdefault("flask_artisan.throttled", set())
+        if key in counted:  # même limite et même personne : une requête ne compte qu'une fois
+            return next(request)
+        counted.add(key)
         limiter = current_app.make(RateLimiter)
 
         refused = limiter.too_many_attempts(key, limit)

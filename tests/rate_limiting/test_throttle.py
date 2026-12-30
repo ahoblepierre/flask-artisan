@@ -172,3 +172,40 @@ def test_same_name_shares_the_counter(make_client, clock):
     _, c = make_client(routes)
     assert c.get("/store").status_code == 200
     assert c.get("/destroy").status_code == 429
+
+
+class GroupKernel(HttpKernel):
+    middleware = {"throttle": ThrottleRequests, "auth": Authenticate}
+    groups = {"api": ["throttle:2,1"]}
+
+
+def test_route_limit_identical_to_group_counts_by_user(auth_app, clock):  # noqa: F811
+    def routes():
+        Route.get("/t", ok).middleware("api", "auth:api", "throttle:2,1")
+
+    app = auth_app(routes, kernel=GroupKernel)
+    app.make("config").set("cache", dict(CACHE))
+    app.testing = True
+    with app.app_context():
+        headers = {
+            "Authorization": "Bearer "
+            + AMember.create(email="g@x", password="secret").create_token("t")
+        }
+    c = app.test_client()
+    # Deux adresses : seule la limite par compte peut refuser la troisième requête.
+    codes = [
+        c.get("/t", headers=headers, environ_base={"REMOTE_ADDR": f"1.1.1.{i}"}).status_code
+        for i in range(3)
+    ]
+    assert codes == [200, 200, 429]
+
+
+def test_route_limit_identical_to_group_counts_once_without_auth(auth_app, clock):  # noqa: F811
+    def routes():
+        Route.get("/t", ok).middleware("api", "throttle:2,1")
+
+    app = auth_app(routes, kernel=GroupKernel)
+    app.make("config").set("cache", dict(CACHE))
+    app.testing = True
+    c = app.test_client()
+    assert [c.get("/t").status_code for _ in range(3)] == [200, 200, 429]
