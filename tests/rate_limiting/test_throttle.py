@@ -151,3 +151,24 @@ def test_identity_includes_guard_name():
     user = SimpleNamespace(id=1)
     assert _identity(request({"user:web": user})) != _identity(request({"user:admin": user}))
     assert _identity(request({"user:web": None})) == "ip:1.1.1.1"
+
+
+def test_named_limits_are_independent(make_client, clock):
+    def routes():
+        Route.get("/choose", ok).middleware("throttle:1,1,choose")
+        Route.get("/relaunch", ok).middleware("throttle:1,1,relaunch")
+
+    _, c = make_client(routes)
+    assert c.get("/choose").status_code == 200
+    assert c.get("/choose").status_code == 429
+    assert c.get("/relaunch").status_code == 200
+
+
+def test_same_name_shares_the_counter(make_client, clock):
+    def routes():
+        Route.get("/store", ok).middleware("throttle:1,1,devices")
+        Route.get("/destroy", ok).middleware("throttle:1,1,devices")
+
+    _, c = make_client(routes)
+    assert c.get("/store").status_code == 200
+    assert c.get("/destroy").status_code == 429
